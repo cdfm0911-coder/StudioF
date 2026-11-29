@@ -2,6 +2,47 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+  html,
+  body {
+    overflow-x: clip;
+  }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background-color: #000;
+    color: #f4f4f5;
+  }
+  /* Base móvil: 16px en los controles evita el zoom automático de iOS y
+     44px es el objetivo táctil mínimo. Fondo oscuro, acorde al tema negro. */
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+    min-height: 44px;
+    background-color: #18181b;
+    color: #f4f4f5;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: #71717a;
+  }
+  button {
+    min-height: 44px;
+  }
+}
+
+/* En móvil, los campos y los botones de envío de los formularios ocupan
+   todo el ancho y se apilan (el contenedor pasa a columna por debajo de sm).
+   Sin capa para que gane a las utilidades w-* de Tailwind. Las píldoras
+   (type="button") no se estiran. */
+@media (max-width: 639px) {
+  form :is(input, select, textarea):not([type="checkbox"]):not([type="hidden"]) {
+    width: 100%;
+  }
+  form button:not([type="button"]) {
+    width: 100%;
+  }
 }

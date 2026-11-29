@@ -14,7 +14,8 @@ create table if not exists members (
   notes text not null default '',
   monthly_fee_cents integer,
   payment_day integer,
-  modality text not null default ''
+  modality text not null default '',
+  membership_type text not null default ''
 );
 
 create table if not exists exercises (

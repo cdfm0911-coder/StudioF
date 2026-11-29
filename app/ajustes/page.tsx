@@ -33,24 +33,24 @@ export default function AjustesPage() {
 
   return (
     <RequireAuth>
-      <main className="mx-auto max-w-6xl px-4 py-6">
+      <main className="mx-auto max-w-6xl px-3 py-6 sm:px-4">
         <h1 className="text-2xl font-bold">Ajustes</h1>
-        <p className="mt-1 text-sm text-gray-500">Solo el administrador puede cambiar estos ajustes.</p>
+        <p className="mt-1 text-sm text-zinc-400">Solo el administrador puede cambiar estos ajustes.</p>
 
         {!isAdmin ? (
-          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
+          <p className="mt-4 rounded-xl border border-amber-900 bg-amber-950/60 p-4 text-sm text-amber-300">
             Solo el administrador puede cambiar los ajustes.
           </p>
         ) : (
           <>
-            <section className="mt-6 rounded-xl border border-gray-200 bg-white p-4">
+            <section className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
               <h2 className="text-lg font-semibold">Mensaje de WhatsApp</h2>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-1 text-sm text-zinc-400">
                 Este es el texto que se manda a los clientes al avisarles de un pago. Puedes usar estas variables:
               </p>
               <p className="mt-2 flex flex-wrap gap-1">
                 {VARS.map((v) => (
-                  <code key={v} className="rounded bg-gray-100 px-2 py-0.5 text-xs text-gray-700">
+                  <code key={v} className="rounded bg-zinc-800 px-2 py-0.5 text-xs text-zinc-300">
                     {v}
                   </code>
                 ))}
@@ -62,17 +62,17 @@ export default function AjustesPage() {
                   setSaved(false);
                 }}
                 rows={4}
-                className="mt-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"
+                className="mt-3 w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm"
               />
               <div className="mt-3">
-                <h3 className="text-sm font-medium text-gray-700">Vista previa</h3>
-                <p className="mt-1 rounded-lg bg-gray-50 p-3 text-sm text-gray-700">{preview}</p>
+                <h3 className="text-sm font-medium text-zinc-300">Vista previa</h3>
+                <p className="mt-1 rounded-lg bg-zinc-800 p-3 text-sm text-zinc-300">{preview}</p>
               </div>
             </section>
 
-            <section className="mt-6 rounded-xl border border-gray-200 bg-white p-4">
+            <section className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
               <h2 className="text-lg font-semibold">Número de WhatsApp del gimnasio</h2>
-              <p className="mt-1 text-sm text-gray-500">
+              <p className="mt-1 text-sm text-zinc-400">
                 Aparece dentro del mensaje donde pongas {"{numero_gym}"}. El mensaje se envía desde el WhatsApp del
                 teléfono que lo manda.
               </p>
@@ -84,7 +84,7 @@ export default function AjustesPage() {
                   setSaved(false);
                 }}
                 placeholder="441 100 0000"
-                className="mt-3 w-full rounded-lg border border-gray-300 px-3 py-2 text-sm sm:w-64"
+                className="mt-3 w-full rounded-lg border border-zinc-700 px-3 py-2 text-sm sm:w-64"
               />
             </section>
 
@@ -95,11 +95,11 @@ export default function AjustesPage() {
                   saveSetting("whatsapp_number", numberDraft);
                   setSaved(true);
                 }}
-                className="rounded-lg bg-gray-900 px-4 py-2 text-sm text-white"
+                className="w-full rounded-lg bg-zinc-100 px-4 py-2 text-sm text-zinc-900 sm:w-auto"
               >
                 Guardar ajustes
               </button>
-              {saved && <span className="text-sm text-green-700">Guardado ✓</span>}
+              {saved && <span className="text-sm text-green-400">Guardado ✓</span>}
             </div>
           </>
         )}

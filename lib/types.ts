@@ -14,6 +14,8 @@ export interface Member {
   monthlyFeeCents?: number;
   paymentDay?: number | null;
   modality?: string;
+  /** Tipo de membresía: HYROX, Spinning o HYROX + Spinning (vacío = sin asignar). */
+  membershipType?: "HYROX" | "Spinning" | "HYROX + Spinning" | "";
 }
 
 export interface GymClass {

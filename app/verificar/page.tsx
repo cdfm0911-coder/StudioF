@@ -47,59 +47,59 @@ export default function VerificarPage() {
 
   return (
     <RequireAuth roles={["administrador", "entrenador"]}>
-      <main className="mx-auto max-w-md px-4 py-10 text-center">
+      <main className="mx-auto max-w-md px-3 py-10 sm:px-4 text-center">
         <h1 className="text-2xl font-bold">Verificar mensualidad</h1>
-        <p className="mt-1 text-sm text-gray-500">Escanea el código QR del cliente para verificar su pago.</p>
+        <p className="mt-1 text-sm text-zinc-400">Escanea el código QR del cliente para verificar su pago.</p>
 
         {loading ? (
-          <p className="mt-8 text-gray-500">Cargando…</p>
+          <p className="mt-8 text-zinc-400">Cargando…</p>
         ) : !member ? (
-          <div className="mt-8 rounded-xl border border-gray-200 bg-white p-6">
+          <div className="mt-8 rounded-xl border border-zinc-800 bg-zinc-900 p-6">
             <p className="text-lg font-semibold">Código no válido</p>
-            <p className="mt-2 text-sm text-gray-600">
+            <p className="mt-2 text-sm text-zinc-400">
               Este código no corresponde a ningún cliente. Pídele al cliente que abra su código QR en su portal.
             </p>
           </div>
         ) : (
           <>
-          <div className="mt-8 rounded-xl border border-gray-200 bg-white p-6">
+          <div className="mt-8 rounded-xl border border-zinc-800 bg-zinc-900 p-6">
             <p className="text-xl font-bold">{member.name}</p>
-            <p className="mt-1 text-sm text-gray-600">
+            <p className="mt-1 text-sm text-zinc-400">
               Plan {member.plan} · {member.goal} · {member.status === "activo" ? "Activo" : "Dado de baja"}
             </p>
             {member.status !== "activo" && (
-              <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              <p className="mt-3 rounded-lg bg-amber-950/60 px-3 py-2 text-sm text-amber-300">
                 Este cliente está dado de baja.
               </p>
             )}
-            <p className="mt-4 text-sm text-gray-500">
-              Mensualidad de <span className="font-medium capitalize text-gray-700">{formatMonthEs(currentMonth)}</span>
+            <p className="mt-4 text-sm text-zinc-400">
+              Mensualidad de <span className="font-medium capitalize text-zinc-300">{formatMonthEs(currentMonth)}</span>
             </p>
             <p
               className={`mx-auto mt-3 inline-block rounded-full px-5 py-2 text-lg font-bold ${
-                monthlyPaid ? "bg-green-100 text-green-800" : "bg-amber-100 text-amber-800"
+                monthlyPaid ? "bg-green-900/50 text-green-300" : "bg-amber-900/50 text-amber-300"
               }`}
             >
               {monthlyPaid ? "✓ Pagada" : "Pendiente"}
             </p>
             {monthlyPaid && monthlyPayment?.paidDate && (
-              <p className="mt-2 text-sm text-gray-600">Pagado el {formatDateEs(monthlyPayment.paidDate)}</p>
+              <p className="mt-2 text-sm text-zinc-400">Pagado el {formatDateEs(monthlyPayment.paidDate)}</p>
             )}
             {!monthlyPaid && monthlyPayment && (
-              <p className="mt-2 text-sm text-gray-600">Vence el {formatDateEs(monthlyPayment.dueDate)}</p>
+              <p className="mt-2 text-sm text-zinc-400">Vence el {formatDateEs(monthlyPayment.dueDate)}</p>
             )}
             {!monthlyPaid && !monthlyPayment && (
-              <p className="mt-2 text-sm text-gray-600">No hay un pago registrado para este mes.</p>
+              <p className="mt-2 text-sm text-zinc-400">No hay un pago registrado para este mes.</p>
             )}
             {isAdmin && monthlyPayment && (
-              <div className="mt-5 border-t border-gray-200 pt-4">
-                <p className="text-sm text-gray-600">
+              <div className="mt-5 border-t border-zinc-800 pt-4">
+                <p className="text-sm text-zinc-400">
                   Importe: <strong>{formatMXN(monthlyPayment.amountCents)}</strong>
                 </p>
                 {!monthlyPaid && (
                   <button
                     onClick={() => markPaid(monthlyPayment.id)}
-                    className="mt-3 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700"
+                    className="mt-3 w-full rounded-lg bg-zinc-100 px-4 py-2 text-sm font-medium text-zinc-900 hover:bg-zinc-200 sm:w-auto"
                   >
                     Marcar pagado
                   </button>
@@ -109,26 +109,26 @@ export default function VerificarPage() {
           </div>
 
           {member.status === "activo" && (
-            <div className="mt-4 rounded-xl border border-gray-200 bg-white p-6 text-left">
+            <div className="mt-4 rounded-xl border border-zinc-800 bg-zinc-900 p-6 text-left">
               <h2 className="text-center text-lg font-semibold">Registrar entrada</h2>
-              <p className="mt-1 text-center text-sm text-gray-600">Clases de hoy · {formatDateEs(today)}</p>
+              <p className="mt-1 text-center text-sm text-zinc-400">Clases de hoy · {formatDateEs(today)}</p>
               {todaysClasses.length === 0 ? (
-                <p className="mt-3 text-center text-sm text-gray-500">No hay clases hoy.</p>
+                <p className="mt-3 text-center text-sm text-zinc-400">No hay clases hoy.</p>
               ) : (
                 <ul className="mt-3 space-y-2">
                   {todaysClasses.map((c) => {
                     const done = isCheckedIn(c);
                     const count = data.bookings.filter((b) => b.classId === c.id).length;
                     return (
-                      <li key={c.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-gray-50 p-3">
+                      <li key={c.id} className="flex flex-col sm:flex-row sm:flex-wrap items-center gap-2 rounded-lg bg-zinc-800 p-3">
                         <span className="font-medium">
                           {c.startTime} · {c.title}
                         </span>
-                        <span className="text-sm text-gray-600">
+                        <span className="text-sm text-zinc-400">
                           {c.coach} · {count}/{c.capacity}
                         </span>
                         {done ? (
-                          <span className="ml-auto rounded-full bg-green-100 px-3 py-1 text-xs font-semibold text-green-800">
+                          <span className="ml-auto rounded-full bg-green-900/50 px-3 py-1 text-xs font-semibold text-green-300">
                             ✓ Entrada registrada
                           </span>
                         ) : (
@@ -142,7 +142,7 @@ export default function VerificarPage() {
                                 setCheckInError("No se pudo registrar la entrada (clase llena).");
                               }
                             }}
-                            className="ml-auto rounded-lg bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700"
+                            className="ml-auto w-full rounded-lg bg-zinc-100 px-3 py-1.5 text-sm font-medium text-zinc-900 hover:bg-zinc-200 sm:w-auto"
                           >
                             Registrar entrada
                           </button>
@@ -152,10 +152,10 @@ export default function VerificarPage() {
                   })}
                 </ul>
               )}
-              {checkInError && <p className="mt-3 text-center text-sm text-red-600">{checkInError}</p>}
+              {checkInError && <p className="mt-3 text-center text-sm text-red-400">{checkInError}</p>}
               {checkedIn && (
-                <div className="mt-4 rounded-lg bg-green-50 p-3 text-center">
-                  <p className="text-sm font-medium text-green-800">
+                <div className="mt-4 rounded-lg bg-green-950/60 p-3 text-center">
+                  <p className="text-sm font-medium text-green-300">
                     ✓ Entrada registrada: {member.name} → {checkedIn.title} {checkedIn.startTime}
                   </p>
                   {notifyUrl ? (
@@ -168,7 +168,7 @@ export default function VerificarPage() {
                       Avisar a Carlos por WhatsApp
                     </a>
                   ) : (
-                    <p className="mt-2 text-xs text-gray-500">
+                    <p className="mt-2 text-xs text-zinc-400">
                       Configura el número del gimnasio en Ajustes para avisar por WhatsApp.
                     </p>
                   )}

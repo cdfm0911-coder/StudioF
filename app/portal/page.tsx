@@ -78,35 +78,35 @@ export default function PortalPage() {
 
   return (
     <RequireAuth roles={["cliente"]}>
-      <main className="mx-auto max-w-4xl px-4 py-6">
-        <div className="flex flex-wrap items-center gap-4">
+      <main className="mx-auto max-w-4xl px-3 py-6 sm:px-4">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-center gap-4">
           <Logo size="md" />
           <div>
             <h1 className="text-2xl font-bold">Hola, {member?.name ?? currentUser?.name}</h1>
-            <p className="text-sm text-gray-500">Tu portal · Studio Functional Fitness</p>
+            <p className="text-sm text-zinc-400">Tu portal · Studio Functional Fitness</p>
           </div>
         </div>
 
-        <section className="mt-6 overflow-hidden rounded-xl bg-gray-900 text-white">
+        <section className="mt-6 overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900 text-white">
           <div className="p-5">
-            <p className="text-sm text-gray-300">Bienvenido a Studio Functional Fitness · Jalpan</p>
+            <p className="text-sm text-zinc-400">Bienvenido a Studio Functional Fitness · Jalpan</p>
             <p className="mt-2 text-xl font-semibold leading-snug">“{phraseForToday()}”</p>
           </div>
-          <div className="border-t border-gray-700 px-5 py-4">
-            <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Clima en Jalpan · próximos días</p>
+          <div className="border-t border-zinc-700 px-5 py-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Clima en Jalpan · próximos días</p>
             {forecast ? (
               <div className={`mt-3 grid gap-2 text-center ${forecast.length >= 5 ? "grid-cols-5" : "grid-cols-3"}`}>
                 {forecast.map((d, i) => (
                   <div key={d.date}>
-                    <p className="text-xs capitalize text-gray-300">{i === 0 ? "Hoy" : weekdayShortEs(d.date)}</p>
+                    <p className="text-xs capitalize text-zinc-400">{i === 0 ? "Hoy" : weekdayShortEs(d.date)}</p>
                     <p className="mt-1 text-2xl">{d.icon}</p>
                     <p className="mt-1 text-sm font-semibold">{d.maxC}° / {d.minC}°</p>
-                    <p className="text-[11px] leading-tight text-gray-400">{d.label}</p>
+                    <p className="text-[11px] leading-tight text-zinc-500">{d.label}</p>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="mt-2 text-sm text-gray-400">
+              <p className="mt-2 text-sm text-zinc-500">
                 {forecastFailed ? "El clima no está disponible por ahora." : "Cargando el clima…"}
               </p>
             )}
@@ -114,34 +114,34 @@ export default function PortalPage() {
         </section>
 
         {member && (
-          <section className="mt-6 rounded-xl border border-gray-200 bg-white p-4 text-center">
+          <section className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center">
             <h2 className="text-lg font-semibold">Mi código QR</h2>
-            <p className="mt-1 text-sm text-gray-600">
+            <p className="mt-1 text-sm text-zinc-400">
               Muestra este código a tu entrenador para verificar tu mensualidad.
             </p>
             {qrUrl ? (
               <img src={qrUrl} alt="Código QR de verificación" width={220} height={220} className="mx-auto mt-3" />
             ) : (
-              <p className="mt-3 text-sm text-gray-500">Generando código…</p>
+              <p className="mt-3 text-sm text-zinc-400">Generando código…</p>
             )}
           </section>
         )}
 
-        <section className="mt-6 rounded-xl border border-gray-200 bg-white p-4">
+        <section className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
           <h2 className="text-lg font-semibold">Mi rutina</h2>
           {!routine ? (
-            <p className="mt-2 text-sm text-gray-600">Aún no tienes una rutina asignada. Pregunta a tu entrenador.</p>
+            <p className="mt-2 text-sm text-zinc-400">Aún no tienes una rutina asignada. Pregunta a tu entrenador.</p>
           ) : (
             <>
-              <p className="text-sm text-gray-600">{routine.name} · {routine.goal}</p>
+              <p className="text-sm text-zinc-400">{routine.name} · {routine.goal}</p>
               {routine.days.map((d) => (
                 <div key={d.id} className="mt-3">
                   <h3 className="font-medium">{d.title}</h3>
-                  <ul className="mt-1 space-y-1 text-sm text-gray-700">
+                  <ul className="mt-1 space-y-1 text-sm text-zinc-300">
                     {d.exercises.map((e) => (
                       <li key={e.id}>{e.exerciseName} — {e.sets} series · {e.reps} reps · {e.weight || "sin peso"} · descanso {e.rest || "—"}</li>
                     ))}
-                    {d.exercises.length === 0 && <li className="text-gray-500">Sin ejercicios.</li>}
+                    {d.exercises.length === 0 && <li className="text-zinc-400">Sin ejercicios.</li>}
                   </ul>
                 </div>
               ))}
@@ -149,16 +149,16 @@ export default function PortalPage() {
           )}
         </section>
 
-        <section className="mt-6 rounded-xl border border-gray-200 bg-white p-4">
+        <section className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
           <h2 className="text-lg font-semibold">Calendario de clases</h2>
-          <p className="mt-1 text-sm text-gray-500">Reserva tu plaza en la tabla: cada columna es un día de la semana.</p>
+          <p className="mt-1 text-sm text-zinc-400">Reserva tu plaza en la tabla: cada columna es un día de la semana.</p>
           {member && member.status !== "activo" && (
-            <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <p className="mt-2 rounded-lg bg-amber-950/60 px-3 py-2 text-sm text-amber-300">
               Tu cuenta está dada de baja. Si quieres volver a entrenar, habla con el gimnasio para reactivarla.
             </p>
           )}
           {upcoming.length === 0 ? (
-            <p className="mt-2 text-sm text-gray-600">No hay clases próximas.</p>
+            <p className="mt-2 text-sm text-zinc-400">No hay clases próximas.</p>
           ) : (
             weeks.map((week) => (
               <div key={week.monday} className="mt-4">
@@ -166,20 +166,20 @@ export default function PortalPage() {
                   {week.label} · {formatDateEs(week.monday)} – {formatDateEs(week.sunday)}
                 </h3>
                 {week.weekClasses.length === 0 ? (
-                  <p className="mt-2 text-sm text-gray-500">Sin clases esta semana.</p>
+                  <p className="mt-2 text-sm text-zinc-400">Sin clases esta semana.</p>
                 ) : (
                   <div className="mt-2 overflow-x-auto">
                     <table className="w-full min-w-[680px] border-collapse text-sm">
                       <thead>
                         <tr>
-                          <th className="border border-gray-200 bg-gray-50 px-2 py-2 text-left">Hora</th>
+                          <th className="border border-zinc-800 bg-zinc-800 px-2 py-2 text-left">Hora</th>
                           {week.days.map((day) => {
                             const isToday = day === today;
                             const isPast = day < today;
                             return (
                               <th
                                 key={day}
-                                className={`border border-gray-200 px-2 py-2 text-center ${isToday ? "bg-gray-900 text-white" : "bg-gray-50"} ${isPast ? "text-gray-400" : ""}`}
+                                className={`border border-zinc-800 px-2 py-2 text-center ${isToday ? "bg-zinc-100 text-zinc-900" : "bg-zinc-800"} ${isPast ? "text-zinc-500" : ""}`}
                               >
                                 <span className="block font-semibold capitalize">{weekdayLongEs(day)}</span>
                                 <span className="block text-xs font-normal">{formatDateEs(day)}</span>
@@ -191,12 +191,12 @@ export default function PortalPage() {
                       <tbody>
                         {week.times.map((time) => (
                           <tr key={time}>
-                            <td className="border border-gray-200 px-2 py-2 font-medium">{time}</td>
+                            <td className="border border-zinc-800 px-2 py-2 font-medium">{time}</td>
                             {week.days.map((day) => {
                               const c = week.weekClasses.find((x) => x.date === day && x.startTime === time);
                               if (!c) {
                                 return (
-                                  <td key={day} className="border border-gray-200 px-2 py-2 text-center text-gray-300">
+                                  <td key={day} className="border border-zinc-800 px-2 py-2 text-center text-zinc-400">
                                     —
                                   </td>
                                 );
@@ -206,15 +206,15 @@ export default function PortalPage() {
                                 : false;
                               const count = data.bookings.filter((b) => b.classId === c.id).length;
                               return (
-                                <td key={day} className="border border-gray-200 px-2 py-2 align-top">
+                                <td key={day} className="border border-zinc-800 px-2 py-2 align-top">
                                   <div className="font-medium">{c.title}</div>
-                                  <div className="text-xs text-gray-600">
+                                  <div className="text-xs text-zinc-400">
                                     {c.coach} · {count}/{c.capacity}
                                   </div>
                                   {member && booked ? (
                                     <button
                                       onClick={() => cancelBooking(c.id, member.id)}
-                                      className="mt-1 rounded-lg border border-gray-300 px-2 py-1 text-xs"
+                                      className="mt-1 rounded-lg border border-zinc-700 px-2 py-1 text-xs"
                                     >
                                       Cancelar mi plaza
                                     </button>
@@ -223,7 +223,7 @@ export default function PortalPage() {
                                       <button
                                         onClick={() => bookMember(c.id, member.id)}
                                         disabled={count >= c.capacity}
-                                        className="mt-1 rounded-lg bg-gray-900 px-2 py-1 text-xs text-white disabled:opacity-40"
+                                        className="mt-1 rounded-lg bg-zinc-100 px-2 py-1 text-xs text-zinc-900 disabled:opacity-40"
                                       >
                                         Reservar
                                       </button>
@@ -243,13 +243,13 @@ export default function PortalPage() {
           )}
         </section>
 
-        <section className="mt-6 rounded-xl border border-gray-200 bg-white p-4">
+        <section className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
           <h2 className="text-lg font-semibold">Mis pagos</h2>
           <ul className="mt-2 space-y-2 text-sm">
             {payments.map((p) => {
               const url = member && !p.paidDate ? paymentWhatsAppUrl(p, member.name, member.phone, getSetting(data.settings, "whatsapp_template", DEFAULT_WHATSAPP_TEMPLATE), getSetting(data.settings, "whatsapp_number", "")) : null;
               return (
-                <li key={p.id} className="flex flex-wrap items-center gap-3">
+                <li key={p.id} className="flex flex-col sm:flex-row sm:flex-wrap items-center gap-3">
                   <span>{p.concept} · {formatMXN(p.amountCents)} · vence {formatDateEs(p.dueDate)} · {p.paidDate ? `pagado ${formatDateEs(p.paidDate)}` : "pendiente"}</span>
                   <span className="ml-auto flex items-center gap-2">
                     {url && (
@@ -259,17 +259,17 @@ export default function PortalPage() {
                 </li>
               );
             })}
-            {payments.length === 0 && <li className="text-gray-500">Sin pagos.</li>}
+            {payments.length === 0 && <li className="text-zinc-400">Sin pagos.</li>}
           </ul>
         </section>
 
-        <section className="mt-6 rounded-xl border border-gray-200 bg-white p-4">
+        <section className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900 p-4">
           <h2 className="text-lg font-semibold">Mi progreso</h2>
           <ul className="mt-2 space-y-1 text-sm">
             {progress.map((p) => (
               <li key={p.id}>{formatDateEs(p.date)} · {p.weight ? `${p.weight} kg` : ""} · {p.note}</li>
             ))}
-            {progress.length === 0 && <li className="text-gray-500">Sin registros todavía.</li>}
+            {progress.length === 0 && <li className="text-zinc-400">Sin registros todavía.</li>}
           </ul>
         </section>
       </main>

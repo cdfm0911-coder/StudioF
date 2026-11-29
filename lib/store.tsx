@@ -129,6 +129,14 @@ function toDbRow(table: string, item: Record<string, unknown>): Record<string, u
     // days es un array de enteros (0=domingo … 6=sábado); el bucle genérico lo omite.
     out.days = (item as { days?: unknown }).days ?? [];
   }
+  if (table === "members" && !(item as { membershipType?: string }).membershipType) {
+    // La columna membership_type aún no existe en la base viva hasta que se
+    // corra supabase/migration-member-membership-type.sql: si el valor está
+    // vacío no se envía, para que el guardado del resto del cliente no falle
+    // por una columna desconocida. Con un tipo asignado, el guardado solo se
+    // persiste en Supabase después de correr esa migración (en local sí se ve).
+    delete out.membership_type;
+  }
   if (table === "classes") {
     // Las sesiones virtuales nunca se sincronizan como filas reales.
     delete out.virtual;
