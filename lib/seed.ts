@@ -161,4 +161,14 @@ export const SEED_DATA: GymData = {
   assignments: [],
   progress: [],
   users: [],
+  trainers: [
+    { id: 1, userId: null, name: "Jesus", phone: "", email: "", startDate: "", active: true, payMode: "", hourlyRateCents: null, weeklyFixedCents: null },
+    { id: 2, userId: null, name: "Camila Flores", phone: "", email: "", startDate: "", active: true, payMode: "", hourlyRateCents: null, weeklyFixedCents: null },
+    { id: 3, userId: null, name: "Lucia Palacios", phone: "", email: "", startDate: "", active: true, payMode: "", hourlyRateCents: null, weeklyFixedCents: null },
+  ],
+  trainerPayHistory: [],
+  trainerAttendance: [],
+  classAttendance: [],
+  payrolls: [],
+  auditLog: [],
 };

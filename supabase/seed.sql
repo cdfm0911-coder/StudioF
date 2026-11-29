@@ -138,6 +138,14 @@ overriding system value values
   (2, 'whatsapp_number', '')
 on conflict (id) do nothing;
 
+-- Entrenadores (sin tarifa ni modalidad: se asignan en la app, con historial).
+insert into trainers (id, name, active)
+overriding system value values
+  (1, 'Jesus', true),
+  (2, 'Camila Flores', true),
+  (3, 'Lucia Palacios', true)
+on conflict (id) do nothing;
+
 -- Rutinas, asignaciones, reservas y progreso: 0 en la app original, se empieza vacío.
 -- Secuencias al día tras insertar IDs fijos:
 select setval(pg_get_serial_sequence('members', 'id'), (select max(id) from members));
@@ -147,3 +155,4 @@ select setval(pg_get_serial_sequence('exercises', 'id'), (select max(id) from ex
 select setval(pg_get_serial_sequence('class_rules', 'id'), coalesce((select max(id) from class_rules), 1));
 select setval(pg_get_serial_sequence('class_rule_skips', 'id'), coalesce((select max(id) from class_rule_skips), 1));
 select setval(pg_get_serial_sequence('settings', 'id'), coalesce((select max(id) from settings), 1));
+select setval(pg_get_serial_sequence('trainers', 'id'), coalesce((select max(id) from trainers), 1));

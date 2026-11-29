@@ -8,6 +8,10 @@ import { Logo } from "./Logo";
 const NAV_ADMIN = [
   { href: "/", label: "Hoy" },
   { href: "/clases", label: "Clases" },
+  { href: "/entrenadores", label: "Entrenadores" },
+  { href: "/nomina", label: "Nómina" },
+  { href: "/fichar", label: "Fichar" },
+  { href: "/asistencia-clientes", label: "Asistencia" },
   { href: "/pagos", label: "Pagos" },
   { href: "/rutinas", label: "Rutinas" },
   { href: "/ejercicios", label: "Ejercicios" },
@@ -18,6 +22,9 @@ const NAV_ADMIN = [
 
 const NAV_TRAINER = [
   { href: "/", label: "Hoy" },
+  { href: "/mi-panel", label: "Mi panel" },
+  { href: "/fichar", label: "Fichar" },
+  { href: "/asistencia-clientes", label: "Asistencia" },
   { href: "/clases", label: "Clases" },
   { href: "/rutinas", label: "Rutinas" },
   { href: "/ejercicios", label: "Ejercicios" },

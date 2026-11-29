@@ -145,6 +145,97 @@ export interface AppSetting {
   value: string;
 }
 
+/** Modalidad de pago de un entrenador: por hora, fijo semanal, o sin asignar. */
+export type TrainerPayMode = "hourly" | "weekly" | "";
+
+/** Entrenador del gimnasio (vinculado opcionalmente a un usuario de la app). */
+export interface Trainer {
+  id: number;
+  userId: number | null;
+  name: string;
+  phone: string;
+  email: string;
+  startDate: string; // YYYY-MM-DD (vacío = sin registrar)
+  active: boolean;
+  payMode: TrainerPayMode;
+  hourlyRateCents: number | null;
+  weeklyFixedCents: number | null;
+}
+
+/** Historial de tarifas de un entrenador: cada cambio de modalidad/tarifa
+ *  deja una fila con su fecha de vigencia. La nómina usa la vigente esa semana. */
+export interface TrainerPayHistory {
+  id: number;
+  trainerId: number;
+  payMode: TrainerPayMode;
+  hourlyRateCents: number | null;
+  weeklyFixedCents: number | null;
+  effectiveDate: string; // YYYY-MM-DD
+  createdBy: string;
+  createdAt?: string;
+}
+
+/** Registro de asistencia de un entrenador a una clase (su "fichaje"). */
+export interface TrainerAttendance {
+  id: number;
+  trainerId: number;
+  classId: number;
+  date: string; // YYYY-MM-DD
+  hourStart: string; // HH:MM
+  hourEnd: string; // HH:MM
+  classType: string;
+  status: "pendiente" | "aprobada" | "rechazada";
+  taught: "impartida" | "no_impartida" | "cubierta" | null;
+  substituteTrainerId: number | null;
+  reason: string;
+  clientAttendanceClosed: boolean;
+  createdAt?: string;
+  validatedBy: string;
+  validatedAt: string | null;
+  notes: string;
+}
+
+/** Asistencia de un cliente (o invitado) a una clase, registrada por el entrenador. */
+export interface ClassAttendance {
+  id: number;
+  classId: number;
+  memberId: number | null;
+  guestName: string;
+  attended: boolean;
+  kind: "reserva" | "sin_reserva" | "invitado" | "prueba";
+  recordedBy: number | null; // trainerId
+  createdAt?: string;
+}
+
+/** Nómina semanal de un entrenador. */
+export interface Payroll {
+  id: number;
+  weekStart: string; // lunes YYYY-MM-DD
+  trainerId: number;
+  payMode: TrainerPayMode;
+  hourlyRateCents: number | null;
+  weeklyFixedCents: number | null;
+  hoursApproved: number;
+  classesTaught: number;
+  attendeesTotal: number;
+  amountCents: number;
+  paidAmountCents: number;
+  paidDate: string | null;
+  status: "pendiente" | "pagada";
+  closed: boolean;
+}
+
+/** Registro de auditoría: quién hizo qué y cuándo. */
+export interface AuditLog {
+  id: number;
+  action: string;
+  entity: string;
+  entityId: number | null;
+  actor: string;
+  details: string;
+  createdAt?: string;
+}
+
 export interface GymData {
   members: Member[];
   classes: GymClass[];
@@ -158,4 +249,10 @@ export interface GymData {
   classRules: ClassRule[];
   classRuleSkips: ClassRuleSkip[];
   settings: AppSetting[];
+  trainers: Trainer[];
+  trainerPayHistory: TrainerPayHistory[];
+  trainerAttendance: TrainerAttendance[];
+  classAttendance: ClassAttendance[];
+  payrolls: Payroll[];
+  auditLog: AuditLog[];
 }

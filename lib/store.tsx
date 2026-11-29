@@ -7,7 +7,9 @@ import {
   AppSetting,
   AppUser,
   Assignment,
+  AuditLog,
   Booking,
+  ClassAttendance,
   ClassRule,
   ClassRuleSkip,
   Exercise,
@@ -15,11 +17,15 @@ import {
   GymData,
   Member,
   Payment,
+  Payroll,
   ProgressEntry,
   Routine,
   RoutineDay,
   RoutineExercise,
+  Trainer,
+  TrainerAttendance,
 } from "./types";
+import { computePayrollForWeek, mondayOfWeekISO } from "./payroll";
 import { todayISO } from "./utils";
 
 const STORAGE_KEY = "gestion-del-gym-v1";
@@ -75,6 +81,41 @@ interface GymContextValue {
   removeAssignment: (id: number) => void;
   saveProgress: (p: ProgressEntry) => void;
   deleteProgress: (id: number) => void;
+  // --- Módulo de entrenadores / asistencia / nómina (solo capa de datos) ---
+  logAudit: (action: string, entity: string, entityId: number | null, actor: string, details: string) => void;
+  saveTrainer: (t: Trainer, actor: string) => void;
+  setTrainerPay: (
+    trainerId: number,
+    patch: { payMode: Trainer["payMode"]; hourlyRateCents: number | null; weeklyFixedCents: number | null; effectiveDate: string },
+    actor: string
+  ) => void;
+  trainerForUser: (user: AppUser | null) => Trainer | null;
+  ensureRealClass: (classId: number) => number;
+  clockIn: (
+    trainerId: number,
+    classId: number,
+    actor: string,
+    opts?: { manual?: boolean }
+  ) => { ok: boolean; error?: string; record?: TrainerAttendance };
+  confirmClass: (
+    attendanceId: number,
+    taught: "impartida" | "no_impartida" | "cubierta",
+    opts: { substituteTrainerId?: number | null; reason?: string; notes?: string },
+    actor: string
+  ) => { ok: boolean; error?: string };
+  validateAttendance: (attendanceId: number, approve: boolean, actor: string) => void;
+  recordClassAttendance: (
+    classId: number,
+    trainerId: number,
+    entries: { memberId: number | null; guestName: string; attended: boolean; kind: ClassAttendance["kind"] }[],
+    actor: string,
+    incidents?: string
+  ) => { ok: boolean; error?: string };
+  correctClassAttendance: (id: number, patch: Partial<ClassAttendance>, actor: string) => void;
+  correctTrainerAttendance: (id: number, patch: Partial<TrainerAttendance>, actor: string) => boolean;
+  generatePayroll: (weekStart: string, actor: string) => void;
+  markPayrollPaid: (payrollId: number, actor: string, paidAmountCents?: number) => void;
+  deleteTrainer: (id: number, actor: string) => void;
 }
 
 const GymContext = createContext<GymContextValue | null>(null);
@@ -142,6 +183,16 @@ function toDbRow(table: string, item: Record<string, unknown>): Record<string, u
     delete out.virtual;
     delete out.rule_id;
   }
+  if (
+    table === "trainer_attendance" ||
+    table === "class_attendance" ||
+    table === "audit_log" ||
+    table === "trainer_pay_history"
+  ) {
+    // created_at lo pone el servidor (DEFAULT now()): es la hora del servidor,
+    // nunca la del teléfono. No se envía.
+    delete out.created_at;
+  }
   return out;
 }
 
@@ -158,6 +209,12 @@ const TABLES: (keyof GymData)[] = [
   "assignments",
   "progress",
   "users",
+  "trainers",
+  "trainerPayHistory",
+  "trainerAttendance",
+  "classAttendance",
+  "payrolls",
+  "auditLog",
 ];
 const TABLE_NAME: Record<keyof GymData, string> = {
   members: "members",
@@ -172,6 +229,12 @@ const TABLE_NAME: Record<keyof GymData, string> = {
   assignments: "assignments",
   progress: "progress",
   users: "app_users",
+  trainers: "trainers",
+  trainerPayHistory: "trainer_pay_history",
+  trainerAttendance: "trainer_attendance",
+  classAttendance: "class_attendance",
+  payrolls: "payrolls",
+  auditLog: "audit_log",
 };
 
 // --- Horarios semanales (clases en serie): las reglas generan sesiones virtuales ---
@@ -225,6 +288,20 @@ function markManualCoach(notes: string): string {
   return notes ? `${notes} · ${MANUAL_COACH_MARK}` : MANUAL_COACH_MARK;
 }
 
+/** Suma minutos a una hora HH:MM y devuelve HH:MM (p. ej. 19:00 + 60 → 20:00). */
+function addMinutesToHHMM(hhmm: string, minutes: number): string {
+  const [h, m] = hhmm.split(":").map(Number);
+  const total = (h || 0) * 60 + (m || 0) + minutes;
+  const hh = Math.floor(total / 60) % 24;
+  const mm = ((total % 60) + 60) % 60;
+  return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+}
+
+/** Fecha/hora local de inicio de una clase a partir de su fecha y hora. */
+function classStartDate(date: string, hhmm: string): Date {
+  return new Date(`${date}T${hhmm}:00`);
+}
+
 export function GymProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<GymData>(() => clone(SEED_DATA));
   const [loading, setLoading] = useState(true);
@@ -258,6 +335,13 @@ export function GymProvider({ children }: { children: React.ReactNode }) {
               if (!Array.isArray(parsed.classRules)) parsed.classRules = [];
               if (!Array.isArray(parsed.classRuleSkips)) parsed.classRuleSkips = [];
               if (!Array.isArray(parsed.settings)) parsed.settings = [];
+              // Datos guardados antes del módulo de entrenadores: normalizar.
+              if (!Array.isArray(parsed.trainers)) parsed.trainers = [];
+              if (!Array.isArray(parsed.trainerPayHistory)) parsed.trainerPayHistory = [];
+              if (!Array.isArray(parsed.trainerAttendance)) parsed.trainerAttendance = [];
+              if (!Array.isArray(parsed.classAttendance)) parsed.classAttendance = [];
+              if (!Array.isArray(parsed.payrolls)) parsed.payrolls = [];
+              if (!Array.isArray(parsed.auditLog)) parsed.auditLog = [];
               setData(parsed);
             }
           }
@@ -700,6 +784,411 @@ export function GymProvider({ children }: { children: React.ReactNode }) {
       void syncRow("progress", { id } as Record<string, unknown>, true);
     };
 
+    // --- Módulo de entrenadores / asistencia / nómina (solo capa de datos) ---
+    // Todas usan los datos del closure `data`, como las funciones existentes.
+    const trainersList = data.trainers ?? [];
+    const payHistoryList = data.trainerPayHistory ?? [];
+    const trainerAttendanceList = data.trainerAttendance ?? [];
+    const classAttendanceList = data.classAttendance ?? [];
+    const payrollsList = data.payrolls ?? [];
+    const auditLogList = data.auditLog ?? [];
+
+    const logAudit = (action: string, entity: string, entityId: number | null, actor: string, details: string) => {
+      const row: AuditLog = {
+        id: nextId(auditLogList),
+        action,
+        entity,
+        entityId,
+        actor,
+        details,
+        createdAt: new Date().toISOString(),
+      };
+      update("auditLog", (items) => [...items, row]);
+      void syncRow("auditLog", row as unknown as Record<string, unknown>);
+    };
+
+    const addPayHistory = (
+      trainerId: number,
+      payMode: Trainer["payMode"],
+      hourlyRateCents: number | null,
+      weeklyFixedCents: number | null,
+      effectiveDate: string,
+      actor: string
+    ) => {
+      const row = {
+        id: nextId(payHistoryList),
+        trainerId,
+        payMode,
+        hourlyRateCents,
+        weeklyFixedCents,
+        effectiveDate,
+        createdBy: actor,
+        createdAt: new Date().toISOString(),
+      };
+      update("trainerPayHistory", (items) => [...items, row]);
+      void syncRow("trainerPayHistory", row as unknown as Record<string, unknown>);
+    };
+
+    const saveTrainer = (t: Trainer, actor: string) => {
+      const existing = trainersList.find((x) => x.id === t.id);
+      const item = t.id ? t : { ...t, id: nextId(trainersList) };
+      update("trainers", (items) => (t.id ? items.map((x) => (x.id === t.id ? item : x)) : [...items, item]));
+      void syncRow("trainers", item as unknown as Record<string, unknown>);
+      const hasRate = item.payMode !== "" || item.hourlyRateCents != null || item.weeklyFixedCents != null;
+      if (!existing) {
+        // Entrenador nuevo con modalidad/tarifa: su primera fila de historial.
+        if (hasRate) addPayHistory(item.id, item.payMode, item.hourlyRateCents, item.weeklyFixedCents, todayISO(), actor);
+      } else if (
+        existing.payMode !== item.payMode ||
+        existing.hourlyRateCents !== item.hourlyRateCents ||
+        existing.weeklyFixedCents !== item.weeklyFixedCents
+      ) {
+        // Cambio de modalidad/tarifa: una fila de historial con vigencia hoy.
+        addPayHistory(item.id, item.payMode, item.hourlyRateCents, item.weeklyFixedCents, todayISO(), actor);
+      }
+    };
+
+    const setTrainerPay = (
+      trainerId: number,
+      patch: { payMode: Trainer["payMode"]; hourlyRateCents: number | null; weeklyFixedCents: number | null; effectiveDate: string },
+      actor: string
+    ) => {
+      const trainer = trainersList.find((x) => x.id === trainerId);
+      if (!trainer) return;
+      const item: Trainer = {
+        ...trainer,
+        payMode: patch.payMode,
+        hourlyRateCents: patch.hourlyRateCents,
+        weeklyFixedCents: patch.weeklyFixedCents,
+      };
+      update("trainers", (items) => items.map((x) => (x.id === trainerId ? item : x)));
+      void syncRow("trainers", item as unknown as Record<string, unknown>);
+      addPayHistory(trainerId, patch.payMode, patch.hourlyRateCents, patch.weeklyFixedCents, patch.effectiveDate, actor);
+    };
+
+    const trainerForUser = (user: AppUser | null): Trainer | null => {
+      if (!user) return null;
+      const byId = trainersList.find((t) => t.userId === user.id);
+      if (byId) return byId;
+      const norm = (s: string) => s.trim().toLowerCase();
+      return trainersList.find((t) => norm(t.name) === norm(user.name)) ?? null;
+    };
+
+    // Materializa una sesión virtual como clase real (mismos campos que
+    // checkIn/bookMember, sin marcas en notes) y devuelve su id real.
+    const ensureRealClass = (classId: number): number => {
+      if (classId > 0) return classId;
+      const cls = expandedClasses.find((c) => c.id === classId);
+      if (!cls || !cls.virtual) return classId;
+      const real: GymClass = {
+        id: nextId(data.classes),
+        title: cls.title,
+        type: cls.type,
+        date: cls.date,
+        startTime: cls.startTime,
+        durationMin: cls.durationMin,
+        coach: cls.coach,
+        capacity: cls.capacity,
+        notes: cls.notes,
+      };
+      update("classes", (items) => [...items, real]);
+      void syncRow("classes", real as unknown as Record<string, unknown>);
+      return real.id;
+    };
+
+    const clockIn = (
+      trainerId: number,
+      classId: number,
+      actor: string,
+      opts?: { manual?: boolean }
+    ): { ok: boolean; error?: string; record?: TrainerAttendance } => {
+      const cls = expandedClasses.find((c) => c.id === classId);
+      if (!cls) return { ok: false, error: "sin-clase" };
+      const realId = ensureRealClass(classId);
+      // (b) Duplicado: la UNIQUE de BD (trainer, clase, fecha, hora) es el respaldo.
+      if (
+        trainerAttendanceList.some(
+          (r) => r.trainerId === trainerId && r.classId === realId && r.date === cls.date && r.hourStart === cls.startTime
+        )
+      ) {
+        return { ok: false, error: "duplicado" };
+      }
+      // (c) Ventana de entrada: desde 15 min antes del inicio. La hora local del
+      // teléfono solo se usa para esta comprobación; la hora registrada es
+      // createdAt del servidor (DEFAULT now()).
+      const start = classStartDate(cls.date, cls.startTime);
+      if (new Date().getTime() < start.getTime() - 15 * 60 * 1000) {
+        return { ok: false, error: "futuro" };
+      }
+      const record: TrainerAttendance = {
+        id: nextId(trainerAttendanceList),
+        trainerId,
+        classId: realId,
+        date: cls.date,
+        hourStart: cls.startTime,
+        hourEnd: addMinutesToHHMM(cls.startTime, cls.durationMin),
+        classType: cls.type,
+        status: "pendiente",
+        taught: null,
+        substituteTrainerId: null,
+        reason: "",
+        clientAttendanceClosed: false,
+        createdAt: new Date().toISOString(),
+        validatedBy: "",
+        validatedAt: null,
+        notes: "",
+      };
+      update("trainerAttendance", (items) => [...items, record]);
+      void syncRow("trainerAttendance", record as unknown as Record<string, unknown>);
+      if (opts?.manual) {
+        logAudit("registro manual", "trainer_attendance", record.id, actor, `${cls.title} ${cls.date} ${cls.startTime}`);
+      }
+      return { ok: true, record };
+    };
+
+    const confirmClass = (
+      attendanceId: number,
+      taught: "impartida" | "no_impartida" | "cubierta",
+      opts: { substituteTrainerId?: number | null; reason?: string; notes?: string },
+      actor: string
+    ): { ok: boolean; error?: string } => {
+      const rec = trainerAttendanceList.find((r) => r.id === attendanceId);
+      if (!rec) return { ok: false, error: "sin-registro" };
+      // Solo si la clase ya empezó (no se exige que haya terminado).
+      if (new Date().getTime() < classStartDate(rec.date, rec.hourStart).getTime()) {
+        return { ok: false, error: "aun-no-inicia" };
+      }
+      if (taught === "cubierta" && (!opts.substituteTrainerId || opts.substituteTrainerId === rec.trainerId)) {
+        return { ok: false, error: "sin-sustituto" };
+      }
+      const item: TrainerAttendance = {
+        ...rec,
+        taught,
+        substituteTrainerId: taught === "cubierta" ? (opts.substituteTrainerId ?? null) : null,
+        reason: opts.reason ?? rec.reason,
+        notes: opts.notes ?? rec.notes,
+      };
+      update("trainerAttendance", (items) => items.map((x) => (x.id === attendanceId ? item : x)));
+      void syncRow("trainerAttendance", item as unknown as Record<string, unknown>);
+      return { ok: true };
+    };
+
+    const validateAttendance = (attendanceId: number, approve: boolean, actor: string) => {
+      const rec = trainerAttendanceList.find((r) => r.id === attendanceId);
+      if (!rec) return;
+      const item: TrainerAttendance = {
+        ...rec,
+        status: approve ? "aprobada" : "rechazada",
+        validatedBy: actor,
+        validatedAt: new Date().toISOString(),
+      };
+      update("trainerAttendance", (items) => items.map((x) => (x.id === attendanceId ? item : x)));
+      void syncRow("trainerAttendance", item as unknown as Record<string, unknown>);
+      logAudit(approve ? "aprobar hora" : "rechazar hora", "trainer_attendance", attendanceId, actor, `${rec.classType} ${rec.date} ${rec.hourStart}`);
+    };
+
+    const recordClassAttendance = (
+      classId: number,
+      trainerId: number,
+      entries: { memberId: number | null; guestName: string; attended: boolean; kind: ClassAttendance["kind"] }[],
+      actor: string,
+      incidents?: string
+    ): { ok: boolean; error?: string } => {
+      const cls = expandedClasses.find((c) => c.id === classId);
+      if (!cls) return { ok: false, error: "sin-clase" };
+      const realId = ensureRealClass(classId);
+      // Construir el array nuevo en local (el closure `data` no ve los updates
+      // anteriores dentro de esta misma llamada).
+      const rows = [...classAttendanceList];
+      let next = nextId(rows);
+      const changed: ClassAttendance[] = [];
+      for (const e of entries) {
+        if (e.memberId != null) {
+          const idx = rows.findIndex((r) => r.classId === realId && r.memberId === e.memberId);
+          if (idx >= 0) {
+            rows[idx] = { ...rows[idx], attended: e.attended, kind: e.kind };
+            changed.push(rows[idx]);
+          } else {
+            const row: ClassAttendance = {
+              id: next++,
+              classId: realId,
+              memberId: e.memberId,
+              guestName: e.guestName || "",
+              attended: e.attended,
+              kind: e.kind,
+              recordedBy: trainerId,
+              createdAt: new Date().toISOString(),
+            };
+            rows.push(row);
+            changed.push(row);
+          }
+        } else {
+          // Invitado/prueba (sin memberId): siempre fila nueva.
+          const row: ClassAttendance = {
+            id: next++,
+            classId: realId,
+            memberId: null,
+            guestName: e.guestName || "",
+            attended: e.attended,
+            kind: e.kind,
+            recordedBy: trainerId,
+            createdAt: new Date().toISOString(),
+          };
+          rows.push(row);
+          changed.push(row);
+        }
+      }
+      update("classAttendance", () => rows);
+      for (const r of changed) void syncRow("classAttendance", r as unknown as Record<string, unknown>);
+      // Marcar el cierre de asistencia en el fichaje del entrenador; si no
+      // existe, se crea (si está registrando asistencia es que impartió la clase).
+      const existing = trainerAttendanceList.find(
+        (r) => r.trainerId === trainerId && r.classId === realId && r.date === cls.date
+      );
+      if (existing) {
+        if (!existing.clientAttendanceClosed) {
+          const item = { ...existing, clientAttendanceClosed: true };
+          update("trainerAttendance", (items) => items.map((x) => (x.id === existing.id ? item : x)));
+          void syncRow("trainerAttendance", item as unknown as Record<string, unknown>);
+        }
+      } else {
+        const rec: TrainerAttendance = {
+          id: nextId(trainerAttendanceList),
+          trainerId,
+          classId: realId,
+          date: cls.date,
+          hourStart: cls.startTime,
+          hourEnd: addMinutesToHHMM(cls.startTime, cls.durationMin),
+          classType: cls.type,
+          status: "pendiente",
+          taught: "impartida",
+          substituteTrainerId: null,
+          reason: "",
+          clientAttendanceClosed: true,
+          createdAt: new Date().toISOString(),
+          validatedBy: "",
+          validatedAt: null,
+          notes: incidents ?? "",
+        };
+        update("trainerAttendance", (items) => [...items, rec]);
+        void syncRow("trainerAttendance", rec as unknown as Record<string, unknown>);
+      }
+      logAudit(
+        "cierre asistencia clase",
+        "class_attendance",
+        realId,
+        actor,
+        `${cls.title} ${cls.date} ${cls.startTime}: ${entries.length} registro(s)${incidents ? ` · Incidencias: ${incidents}` : ""}`
+      );
+      return { ok: true };
+    };
+
+    const correctClassAttendance = (id: number, patch: Partial<ClassAttendance>, actor: string) => {
+      const rec = classAttendanceList.find((r) => r.id === id);
+      if (!rec) return;
+      const item = { ...rec, ...patch };
+      update("classAttendance", (items) => items.map((x) => (x.id === id ? item : x)));
+      void syncRow("classAttendance", item as unknown as Record<string, unknown>);
+      logAudit("corrección asistencia", "class_attendance", id, actor, `Clase ${rec.classId}`);
+    };
+
+    const correctTrainerAttendance = (id: number, patch: Partial<TrainerAttendance>, actor: string): boolean => {
+      const rec = trainerAttendanceList.find((r) => r.id === id);
+      if (!rec) return false;
+      // No se corrige una semana con la nómina cerrada.
+      const weekStart = mondayOfWeekISO(rec.date);
+      if (payrollsList.some((p) => p.trainerId === rec.trainerId && p.weekStart === weekStart && p.closed)) {
+        return false;
+      }
+      const item = { ...rec, ...patch };
+      update("trainerAttendance", (items) => items.map((x) => (x.id === id ? item : x)));
+      void syncRow("trainerAttendance", item as unknown as Record<string, unknown>);
+      logAudit("corrección asistencia entrenador", "trainer_attendance", id, actor, `${rec.classType} ${rec.date} ${rec.hourStart}`);
+      return true;
+    };
+
+    const generatePayroll = (weekStart: string, actor: string) => {
+      const rows = [...payrollsList];
+      let next = nextId(rows);
+      let touched = 0;
+      for (const trainer of trainersList.filter((t) => t.active)) {
+        const calc = computePayrollForWeek(
+          {
+            trainers: trainersList,
+            trainerPayHistory: payHistoryList,
+            trainerAttendance: trainerAttendanceList,
+            classAttendance: classAttendanceList,
+            classes: data.classes,
+          },
+          weekStart,
+          trainer.id
+        );
+        const idx = rows.findIndex((p) => p.weekStart === weekStart && p.trainerId === trainer.id);
+        if (idx >= 0) {
+          // Nómina cerrada/pagada: no se recalcula.
+          if (rows[idx].closed) continue;
+          rows[idx] = {
+            ...rows[idx],
+            payMode: calc.payMode,
+            hourlyRateCents: calc.hourlyRateCents,
+            weeklyFixedCents: calc.weeklyFixedCents,
+            hoursApproved: calc.hoursApproved,
+            classesTaught: calc.classesTaught,
+            attendeesTotal: calc.attendeesTotal,
+            amountCents: calc.amountCents,
+          };
+          void syncRow("payrolls", rows[idx] as unknown as Record<string, unknown>);
+          touched++;
+        } else {
+          const row: Payroll = {
+            id: next++,
+            weekStart,
+            trainerId: trainer.id,
+            payMode: calc.payMode,
+            hourlyRateCents: calc.hourlyRateCents,
+            weeklyFixedCents: calc.weeklyFixedCents,
+            hoursApproved: calc.hoursApproved,
+            classesTaught: calc.classesTaught,
+            attendeesTotal: calc.attendeesTotal,
+            amountCents: calc.amountCents,
+            paidAmountCents: 0,
+            paidDate: null,
+            status: "pendiente",
+            closed: false,
+          };
+          rows.push(row);
+          void syncRow("payrolls", row as unknown as Record<string, unknown>);
+          touched++;
+        }
+      }
+      update("payrolls", () => rows);
+      logAudit("generar nómina semana", "payrolls", null, actor, `Semana ${weekStart}: ${touched} nómina(s)`);
+    };
+
+    const markPayrollPaid = (payrollId: number, actor: string, paidAmountCents?: number) => {
+      const rec = payrollsList.find((p) => p.id === payrollId);
+      if (!rec) return;
+      const item: Payroll = {
+        ...rec,
+        status: "pagada",
+        paidDate: todayISO(),
+        paidAmountCents: paidAmountCents ?? rec.amountCents,
+        closed: true,
+      };
+      update("payrolls", (items) => items.map((x) => (x.id === payrollId ? item : x)));
+      void syncRow("payrolls", item as unknown as Record<string, unknown>);
+      logAudit("pago nómina", "payrolls", payrollId, actor, `Semana ${rec.weekStart}, entrenador ${rec.trainerId}`);
+    };
+
+    const deleteTrainer = (id: number, actor: string) => {
+      const trainer = trainersList.find((t) => t.id === id);
+      if (!trainer || !trainer.active) return;
+      const item = { ...trainer, active: false };
+      update("trainers", (items) => items.map((x) => (x.id === id ? item : x)));
+      void syncRow("trainers", item as unknown as Record<string, unknown>);
+      logAudit("baja entrenador", "trainers", id, actor, trainer.name);
+    };
+
     return {
       data: { ...data, classes: expandedClasses, classRules: rules, classRuleSkips: ruleSkips },
       loading,
@@ -742,6 +1231,20 @@ export function GymProvider({ children }: { children: React.ReactNode }) {
       removeAssignment,
       saveProgress,
       deleteProgress,
+      logAudit,
+      saveTrainer,
+      setTrainerPay,
+      trainerForUser,
+      ensureRealClass,
+      clockIn,
+      confirmClass,
+      validateAttendance,
+      recordClassAttendance,
+      correctClassAttendance,
+      correctTrainerAttendance,
+      generatePayroll,
+      markPayrollPaid,
+      deleteTrainer,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data, loading, currentUser]);
