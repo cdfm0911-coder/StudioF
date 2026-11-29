@@ -117,7 +117,7 @@ export default function PortalPage() {
           <section className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900 p-4 text-center">
             <h2 className="text-lg font-semibold">Mi código QR</h2>
             <p className="mt-1 text-sm text-zinc-400">
-              Muestra este código a tu entrenador para verificar tu mensualidad.
+              Muestra este código QR a tu entrenador para registrar tu entrada y confirmar tu asistencia a clase.
             </p>
             {qrUrl ? (
               <img src={qrUrl} alt="Código QR de verificación" width={220} height={220} className="mx-auto mt-3" />
