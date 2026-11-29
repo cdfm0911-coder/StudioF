@@ -6,11 +6,22 @@ import { Header } from "@/components/Header";
 export const metadata: Metadata = {
   title: "Gestión del Gym — Studio Functional Fitness",
   description: "Clientes, clases, pagos, rutinas y ejercicios de Studio Functional Fitness.",
+  manifest: "/manifest.json",
+  icons: {
+    icon: "/icon-512.png",
+    apple: "/apple-touch-icon.png",
+  },
+  appleWebApp: {
+    capable: true,
+    title: "Studio F",
+    statusBarStyle: "black-translucent",
+  },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#000000",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
